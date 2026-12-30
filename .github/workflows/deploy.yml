@@ -1,0 +1,44 @@
+# Sends every file in this repo to the server when you push to main.
+name: Deploy halleyadams.uk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check there is a page to send
+        run: test -s index.html
+
+      - name: Install SSH key
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.LINODE_SSH_KEY }}
+          known_hosts: ${{ secrets.LINODE_KNOWN_HOSTS }}
+          if_key_exists: replace
+
+      - name: Deploy to Linode via rsync
+        run: |
+          rsync \
+            --archive \
+            --compress \
+            --delete \
+            --checksum \
+            --verbose \
+            --exclude='/.git' \
+            --exclude='/.github' \
+            --exclude='/.gitignore' \
+            --exclude='/README.md' \
+            ./ \
+            ${{ secrets.LINODE_USER }}@${{ secrets.LINODE_HOST }}:/var/www/halleyadams.uk/
